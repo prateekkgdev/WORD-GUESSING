@@ -106,6 +106,19 @@ TIER_EMOJI: Dict[str, str] = {
 st.markdown(
     """
 <style>
+/* Hide Streamlit toolbar, GitHub/Deploy/Menu buttons & footer while keeping sidebar toggle */
+[data-testid="stHeader"] {
+    background: transparent !important;
+}
+[data-testid="stToolbar"],
+[data-testid="stToolbarActions"],
+[data-testid="stDecoration"],
+.stDeployButton,
+#MainMenu,
+footer {
+    display: none !important;
+    visibility: hidden !important;
+}
 .block-container {
     padding-top: 1.4rem;
     padding-bottom: 3rem;
