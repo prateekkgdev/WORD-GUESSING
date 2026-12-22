@@ -18,7 +18,8 @@ An AI-powered semantic word guessing game inspired by Contexto. Instead of match
 
 ## 🎮 How to Play
 
-1. **Enter any single word** and press **Enter** (or click **Guess**). Spelling similarities are ignored — the AI evaluates **conceptual meaning**.
+1. **Enter your name** on the welcome screen, then pick **🎲 Free Play**, **📅 Daily Challenge**, **🎉 Create Party**, or **🤝 Join Party**.
+2. **Enter any single word** and press **Enter** (or click **Guess**). Spelling similarities are ignored — the AI evaluates **conceptual meaning**.
 2. **Follow the Rank & Heat Bar**:
    - **Rank `#1`** is the exact secret word.
    - Lower rank = closer meaning to the secret word.
@@ -33,9 +34,10 @@ An AI-powered semantic word guessing game inspired by Contexto. Instead of match
    - Hints and clues unlock after **3 guesses**.
    - **💡 Semantic Hint** *(max 2 per round)* reveals an unguessed word closer to the secret, while **stopping at Rank `#25`** so you solve the final stretch yourself.
    - **🔍 Clue** *(3 levels)* reveals `Length & Vowels` → `Category` → `Starting Letter` (unlocks at **6+ guesses**).
-5. **Switch Modes Anytime** in the sidebar:
+5. **Switch Modes Anytime** from the Welcome screen or sidebar:
    - **🎲 Free Play**: Filter by Difficulty (`All`, `Easy`, `Medium`, `Hard`) and 10 thematic categories.
    - **📅 Daily Challenge**: One deterministic word per calendar day.
+   - **🎉 Create Party / 🤝 Join Party**: Create a 6-character room code (or share `?party=CODE`), wait in the live lobby, and race friends on the same secret word with a real-time leaderboard!
 
 ---
 
@@ -123,7 +125,8 @@ python -m pytest -v
 
 ```text
 wordgame/
-├── word_game.py              # Streamlit UI, custom CSS, How-to-Play guide, and round lifecycle
+├── word_game.py              # Streamlit UI, welcome/party screens, custom CSS, and round lifecycle
+├── party.py                  # Thread-safe multiplayer PartyStore, lobby, and live leaderboard
 ├── engine.py                 # Embedding cache, semantic ranking, hints, validation, and stats
 ├── vocab.py                  # Curated 1,209-word bank (10 categories x 3 tiers) + dictionary loader
 ├── words.txt                 # 370,105-word English list (available via load_dictionary)
@@ -132,7 +135,8 @@ wordgame/
 ├── .streamlit/
 │   └── config.toml           # Dark theme palette and headless server configuration
 └── tests/
-    └── test_engine.py        # Unit tests for vocab, caching, ranking, hints, and stats
+    ├── test_engine.py        # Unit tests for vocab, caching, ranking, hints, and stats
+    └── test_party.py         # Unit tests for party creation, joining, scoring, and host transfer
 ```
 
 ---
@@ -197,17 +201,33 @@ wordgame/
 | `save_stats` | `save_stats(stats, stats_path=".cache/stats.json") -> None` | Writes stats JSON to disk, ignoring `OSError` on read-only filesystems. |
 | `record_game_result` | `record_game_result(stats, won, guesses_count, hints_count, secret_word, mode, daily_date=None) -> Dict` | Updates win/loss counters, streaks, best guess count, and `daily_history` after a round ends. |
 
+#### `party.py` — Multiplayer Party Rooms
+
+| Symbol | Signature / Type | Purpose & How It Is Used |
+| --- | --- | --- |
+| `PlayerState` | `@dataclass` | Tracks one player's `player_id`, `name`, `is_host`, `guesses_count`, `hints_used`, `best_rank`, `latest_temp_label`, `solved`, and `gave_up`. |
+| `PartyRoom` | `@dataclass` | Holds room `code`, `host_id`, `difficulty`, `category`, `status` (`waiting` / `playing`), `round_number`, `secret_word`, and `players`. |
+| `normalize_party_code` | `normalize_party_code(raw_code) -> str` | Strips non-alphanumeric characters and uppercases user-entered party codes. |
+| `normalize_player_name` | `normalize_player_name(raw_name) -> str` | Collapses extra whitespace and caps player display names at 24 characters. |
+| `PartyStore` | `class` | Thread-safe (`threading.RLock`) store shared via `@st.cache_resource` managing room creation, joining, round starts, progress updates, host transfer, and stale-room pruning. |
+
 #### `word_game.py` — Streamlit Interface Helpers
 
 | Symbol | Signature / Type | Purpose & How It Is Used |
 | --- | --- | --- |
 | `load_model` | `load_model() -> SentenceTransformer` | `@st.cache_resource` loader for `all-MiniLM-L6-v2` with local-cache-first fallback. |
 | `load_vocab_resources` | `load_vocab_resources() -> Tuple[SentenceTransformer, List[str], np.ndarray]` | `@st.cache_resource` loader combining `load_model()`, `get_all_curated_words()`, and `load_or_build_vocab_embeddings()`. |
+| `get_party_store` | `get_party_store() -> PartyStore` | `@st.cache_resource` singleton shared across all connected player sessions for Party Mode. |
 | `rank_to_bar_width` | `rank_to_bar_width(rank, total_vocab) -> int` | Converts rank into a smooth logarithmic progress-bar width (`6%–100%`) so closeness differences are visually clear. |
 | `render_guess_card` | `render_guess_card(item, total_vocab, is_latest=False) -> str` | Builds XSS-safe (`html.escape`) HTML for each guess row with colored border, fill bar, rank pill, and hint/guess badge. |
-| `build_share_summary` | `build_share_summary(mode, won, guesses, hints_used, daily_date=None) -> str` | Formats the copyable post-game result card with mode, guess count, hint count, and temperature emoji trail. |
-| `get_filtered_pool` | `get_filtered_pool(difficulty, category) -> List[str]` | Filters `WORD_BANK` via `get_vocab_entries` for Free Play mode, falling back to full `VOCAB_WORDS` if empty. |
-| `start_new_round` | `start_new_round(mode, difficulty, category, exclude_word=None) -> None` | Selects the secret word, builds `RoundIndex`, and resets per-round `st.session_state` fields. |
+| `build_share_summary` | `build_share_summary(mode, won, guesses, hints_used, daily_date=None, party_code=None) -> str` | Formats the copyable post-game result card with mode/party code, guess count, hint count, and temperature emoji trail. |
+| `get_filtered_pool` | `get_filtered_pool(difficulty, category) -> List[str]` | Filters `WORD_BANK` via `get_vocab_entries` for Free Play and Party rounds. |
+| `pick_word_for_party` | `pick_word_for_party(difficulty, category, exclude) -> str` | Selects the shared secret word for a Party round without repeating the previous round's word. |
+| `init_round_for_secret` | `init_round_for_secret(secret, mode, difficulty, category, daily_date=None, party_round_number=0) -> None` | Initializes `RoundIndex` and resets per-round `st.session_state` fields for Solo or Party rounds. |
+| `start_new_solo_round` | `start_new_solo_round(mode, difficulty, category, exclude_word=None) -> None` | Selects a Solo Free Play or Daily Challenge word and calls `init_round_for_secret`. |
+| `sync_party_progress` | `sync_party_progress() -> None` | Pushes the player's latest guess count, best rank, and solved/gave-up status to `PartyStore`. |
+| `render_how_to_play_expander` | `render_how_to_play_expander(expanded=False) -> None` | Renders the collapsible **How to Play & About the Game** guide. |
+| `render_gameplay_board` | `render_gameplay_board(sort_by, is_party=False) -> None` | Shared gameplay UI (metrics strip, guess form, hints/clues, post-game explorer, and guess list) used by both Solo and Party modes. |
 
 ---
 
