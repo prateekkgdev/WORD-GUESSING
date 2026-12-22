@@ -113,7 +113,10 @@ st.markdown(
 [data-testid="stToolbar"],
 [data-testid="stToolbarActions"],
 [data-testid="stDecoration"],
+[data-testid="stHeaderActionElements"],
+[class*="viewerBadge"],
 .stDeployButton,
+#GithubIcon,
 #MainMenu,
 footer {
     display: none !important;
