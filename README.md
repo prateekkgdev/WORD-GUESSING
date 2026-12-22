@@ -2,6 +2,10 @@
 
 **Where meaning does the talking.**
 
+[![Live Demo](https://img.shields.io/badge/🎮_Play_Live-Streamlit_App-FF4B4B?style=for-the-badge)](https://word-guessing-game9.streamlit.app/)
+
+> 🚀 **Live App:** **[https://word-guessing-game9.streamlit.app/](https://word-guessing-game9.streamlit.app/)** — No installation needed, play directly in your browser!
+
 An AI-powered semantic word guessing game inspired by Contexto. Instead of matching letters, players guess any English word and receive a real-time semantic rank and temperature score powered by `sentence-transformers` (`all-MiniLM-L6-v2`) embeddings.
 
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
@@ -72,17 +76,16 @@ The app opens in your browser at `http://localhost:8501`.
 
 This repository is pre-configured for cloud hosting with `requirements.txt`, `.streamlit/config.toml`, and `.gitignore`.
 
-### Option A: Hugging Face Spaces (Recommended — 16 GB Free RAM)
+### Option A: Streamlit Community Cloud (Free for Public GitHub Repos)
 
-1. Create a new Space at [huggingface.co/new-space](https://huggingface.co/new-space) and choose **Streamlit** as the Space SDK.
-2. Push this repository to the Space's Git remote (or upload the project files) and set the app entrypoint to `word_game.py`.
-3. Hugging Face Spaces installs `requirements.txt` and starts `word_game.py` automatically.
+1. Push the project files (`word_game.py`, `engine.py`, `vocab.py`, `requirements.txt`, `.streamlit/config.toml`) to your GitHub repository.
+2. Sign in at [share.streamlit.io](https://share.streamlit.io/) with GitHub and click **Create app** / **New app**.
+3. Select your repository (`WORD-GUESSING`) and branch (`main`), set **Main file path** to `word_game.py`, and click **Deploy**.
 
-### Option B: Streamlit Community Cloud
+### Option B: Hugging Face Spaces (Paid / PRO Compute)
 
-1. Push the project files (`word_game.py`, `engine.py`, `vocab.py`, `words.txt`, `requirements.txt`, `.streamlit/config.toml`) to a GitHub repository.
-2. Sign in at [share.streamlit.io](https://share.streamlit.io/) and click **New app**.
-3. Select your repository, branch, and set **Main file path** to `word_game.py`, then click **Deploy**.
+1. Note that Hugging Face Spaces only offers **Static** Spaces on the free tier; Python/Docker compute Spaces require a Hugging Face **PRO** subscription.
+2. On a paid Space using Docker, run `streamlit run word_game.py --server.port 7860 --server.address 0.0.0.0`.
 
 > [!NOTE]
 > When running on hosted platforms (detected via `SPACE_ID`, `RENDER`, `RAILWAY_ENVIRONMENT`, `FLY_APP_NAME`, or `/mount/src`), player streaks and Daily Challenge history are stored per browser session rather than shared on disk across visitors.
